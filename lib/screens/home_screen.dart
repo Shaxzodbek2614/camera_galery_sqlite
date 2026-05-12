@@ -1,0 +1,263 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../models/photo_note.dart';
+import '../service/database_service.dart';
+import 'add_photo_screen.dart';
+import 'detail_screen.dart';
+
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final DatabaseService _db = DatabaseService();
+  List<PhotoNote> _notes = [];
+  List<PhotoNote> _filteredNotes = [];
+  final TextEditingController _searchCtrl = TextEditingController();
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotes();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadNotes() async {
+    setState(() => _isLoading = true);
+    final notes = await _db.getAllNotes();
+    setState(() {
+      _notes = notes;
+      _filteredNotes = notes;
+      _isLoading = false;
+    });
+  }
+
+  void _onSearch(String query) async {
+    if (query.isEmpty) {
+      setState(() => _filteredNotes = _notes);
+    } else {
+      final results = await _db.searchNotes(query);
+      setState(() => _filteredNotes = results);
+    }
+  }
+
+  Future<void> _deleteNote(PhotoNote note) async {
+    // Tasdiqlash dialogi
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("O'chirishni tasdiqlang"),
+        content: const Text("Bu yozuv butunlay o'chib ketadi."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Bekor'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text("O'chir"),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _db.deleteNote(note.id!);
+      // Rasmni ham o'chirish
+      final file = File(note.imagePath);
+      if (await file.exists()) await file.delete();
+      _loadNotes();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Yozuv o'chirildi")),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF5F5F5),
+      appBar: AppBar(
+        title: const Text(
+          '📸 Photo Notes',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black87,
+        elevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(60),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: _onSearch,
+              decoration: InputDecoration(
+                hintText: 'Izoh bo\'yicha qidirish...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: const Color(0xFFF0F0F0),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+              ),
+            ),
+          ),
+        ),
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _filteredNotes.isEmpty
+          ? const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.photo_album_outlined, size: 80, color: Colors.grey),
+            SizedBox(height: 16),
+            Text('Hali yozuvlar yo\'q', style: TextStyle(color: Colors.grey)),
+            SizedBox(height: 8),
+            Text('+ tugmasini bosib yangi rasm qo\'shing',
+                style: TextStyle(color: Colors.grey, fontSize: 13)),
+          ],
+        ),
+      )
+          : GridView.builder(
+        padding: const EdgeInsets.all(16),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 0.8,
+        ),
+        itemCount: _filteredNotes.length,
+        itemBuilder: (ctx, i) => _NoteCard(
+          note: _filteredNotes[i],
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DetailScreen(note: _filteredNotes[i]),
+              ),
+            );
+            _loadNotes();
+          },
+          onDelete: () => _deleteNote(_filteredNotes[i]),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AddPhotoScreen()),
+          );
+          _loadNotes();
+        },
+        icon: const Icon(Icons.add_a_photo),
+        label: const Text('Rasm qo\'sh'),
+        backgroundColor: Colors.blue,
+      ),
+    );
+  }
+}
+
+class _NoteCard extends StatelessWidget {
+  final PhotoNote note;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  const _NoteCard({
+    required this.note,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final file = File(note.imagePath);
+    final dateStr = DateFormat('dd.MM.yyyy').format(note.createdAt);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.07),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Rasm
+            Expanded(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                child: file.existsSync()
+                    ? Image.file(file, fit: BoxFit.cover, width: double.infinity)
+                    : Container(
+                  color: Colors.grey[200],
+                  child: const Icon(Icons.broken_image, color: Colors.grey),
+                ),
+              ),
+            ),
+
+            // Izoh va sana
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    note.caption,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        dateStr,
+                        style: const TextStyle(fontSize: 11, color: Colors.grey),
+                      ),
+                      GestureDetector(
+                        onTap: onDelete,
+                        child: const Icon(Icons.delete_outline,
+                            size: 18, color: Colors.redAccent),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
