@@ -16,56 +16,56 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final DatabaseService _db = DatabaseService();
-  List<PhotoNote> _notes = [];
-  List<PhotoNote> _filteredNotes = [];
-  final TextEditingController _searchCtrl = TextEditingController();
-  bool _isLoading = true;
+  List<PhotoNote> notes = [];
+  List<PhotoNote> filteredNotes = [];
+  final TextEditingController searchCtrl = TextEditingController();
+  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadNotes();
+    loadNotes();
   }
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
+    searchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _loadNotes() async {
-    setState(() => _isLoading = true);
-    final notes = await _db.getAllNotes();
+  Future<void> loadNotes() async {
+    setState(() => isLoading = true);
+    final notes1 = await _db.getAllNotes();
     setState(() {
-      _notes = notes;
-      _filteredNotes = notes;
-      _isLoading = false;
+      notes = notes1;
+      filteredNotes = notes1;
+      isLoading = false;
     });
   }
 
-  void _onSearch(String query) async {
+  void onSearch(String query) async {
     if (query.isEmpty) {
-      setState(() => _filteredNotes = _notes);
+      setState(() => filteredNotes = notes);
     } else {
       final results = await _db.searchNotes(query);
-      setState(() => _filteredNotes = results);
+      setState(() => filteredNotes = results);
     }
   }
 
-  Future<void> _deleteNote(PhotoNote note) async {
+  Future<void> deleteNote(PhotoNote note) async {
     // Tasdiqlash dialogi
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (context) => AlertDialog(
         title: const Text("O'chirishni tasdiqlang"),
         content: const Text("Bu yozuv butunlay o'chib ketadi."),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Bekor'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text("O'chir"),
           ),
@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
       // Rasmni ham o'chirish
       final file = File(note.imagePath);
       if (await file.exists()) await file.delete();
-      _loadNotes();
+      loadNotes();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Yozuv o'chirildi")),
@@ -104,8 +104,8 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: TextField(
-              controller: _searchCtrl,
-              onChanged: _onSearch,
+              controller: searchCtrl,
+              onChanged: onSearch,
               decoration: InputDecoration(
                 hintText: 'Izoh bo\'yicha qidirish...',
                 prefixIcon: const Icon(Icons.search),
@@ -121,9 +121,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      body: _isLoading
+      body: isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _filteredNotes.isEmpty
+          : filteredNotes.isEmpty
           ? const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -145,19 +145,19 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisSpacing: 12,
           childAspectRatio: 0.8,
         ),
-        itemCount: _filteredNotes.length,
-        itemBuilder: (ctx, i) => _NoteCard(
-          note: _filteredNotes[i],
+        itemCount: filteredNotes.length,
+        itemBuilder: (context, index) => _NoteCard(
+          note: filteredNotes[index],
           onTap: () async {
             await Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => DetailScreen(note: _filteredNotes[i]),
+                builder: (_) => DetailScreen(note: filteredNotes[index]),
               ),
             );
-            _loadNotes();
+            loadNotes();
           },
-          onDelete: () => _deleteNote(_filteredNotes[i]),
+          onDelete: () => deleteNote(filteredNotes[index]),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -166,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
             context,
             MaterialPageRoute(builder: (_) => const AddPhotoScreen()),
           );
-          _loadNotes();
+          loadNotes();
         },
         icon: const Icon(Icons.add_a_photo),
         label: const Text('Rasm qo\'sh'),

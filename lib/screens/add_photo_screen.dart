@@ -14,20 +14,20 @@ class AddPhotoScreen extends StatefulWidget {
 }
 
 class _AddPhotoScreenState extends State<AddPhotoScreen> {
-  File? _imageFile;
-  final TextEditingController _captionCtrl = TextEditingController();
+  File? imageFile;
+  final TextEditingController captionController = TextEditingController();
   final DatabaseService _db = DatabaseService();
-  bool _isSaving = false;
+  bool isSaving = false;
   final ImagePicker _picker = ImagePicker();
 
   @override
   void dispose() {
-    _captionCtrl.dispose();
+    captionController.dispose();
     super.dispose();
   }
 
-  // 📷 Kamera yoki galereyadan rasm olish
-  Future<void> _pickImage(ImageSource source) async {
+  // Kamera yoki galereyadan rasm olish
+  Future<void> pickImage(ImageSource source) async {
     try {
       final XFile? picked = await _picker.pickImage(
         source: source,
@@ -35,10 +35,10 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
         maxWidth: 1280,
       );
       if (picked != null) {
-        setState(() => _imageFile = File(picked.path));
+        setState(() => imageFile = File(picked.path));
       }
     } catch (e) {
-      _showError('Rasm olishda xato: $e');
+      showError('Rasm olishda xato: $e');
     }
   }
 
@@ -75,7 +75,7 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
               subtitle: const Text('Yangi rasm olish'),
               onTap: () {
                 Navigator.pop(ctx);
-                _pickImage(ImageSource.camera);
+                pickImage(ImageSource.camera);
               },
             ),
             ListTile(
@@ -87,7 +87,7 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
               subtitle: const Text('Mavjud rasmdan tanlash'),
               onTap: () {
                 Navigator.pop(ctx);
-                _pickImage(ImageSource.gallery);
+                pickImage(ImageSource.gallery);
               },
             ),
             const SizedBox(height: 16),
@@ -97,30 +97,30 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
     );
   }
 
-  // 💾 Saqlash
-  Future<void> _save() async {
-    if (_imageFile == null) {
-      _showError('Iltimos, avval rasm tanlang');
+  //  Saqlash
+  Future<void> save() async {
+    if (imageFile == null) {
+      showError('Iltimos, avval rasm tanlang');
       return;
     }
-    if (_captionCtrl.text.trim().isEmpty) {
-      _showError('Iltimos, izoh kiriting');
+    if (captionController.text.trim().isEmpty) {
+      showError('Iltimos, izoh kiriting');
       return;
     }
 
-    setState(() => _isSaving = true);
+    setState(() => isSaving = true);
 
     try {
       // Rasmni ilovaning doimiy papkasiga ko'chirish
       final appDir = await getApplicationDocumentsDirectory();
       final fileName = 'photo_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final savedPath = p.join(appDir.path, fileName);
-      await _imageFile!.copy(savedPath);
+      await imageFile!.copy(savedPath);
 
       // SQLite ga saqlash
       final note = PhotoNote(
         imagePath: savedPath,
-        caption: _captionCtrl.text.trim(),
+        caption: captionController.text.trim(),
         createdAt: DateTime.now(),
       );
       await _db.insertNote(note);
@@ -135,13 +135,13 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
         );
       }
     } catch (e) {
-      _showError('Saqlashda xato: $e');
+      showError('Saqlashda xato: $e');
     } finally {
-      setState(() => _isSaving = false);
+      setState(() => isSaving = false);
     }
   }
 
-  void _showError(String msg) {
+  void showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
     );
@@ -157,7 +157,7 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
         foregroundColor: Colors.black87,
         elevation: 0,
         actions: [
-          if (_isSaving)
+          if (isSaving)
             const Padding(
               padding: EdgeInsets.all(16),
               child: SizedBox(
@@ -168,7 +168,7 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
             )
           else
             TextButton.icon(
-              onPressed: _save,
+              onPressed: save,
               icon: const Icon(Icons.save),
               label: const Text('Saqlash'),
             ),
@@ -188,16 +188,16 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: _imageFile != null
+                    color: imageFile != null
                         ? Colors.transparent
                         : Colors.grey.shade300,
                     width: 2,
-                    style: _imageFile != null
+                    style: imageFile != null
                         ? BorderStyle.none
                         : BorderStyle.solid,
                   ),
                   boxShadow: [
-                    if (_imageFile != null)
+                    if (imageFile != null)
                       BoxShadow(
                         color: Colors.black.withOpacity(0.1),
                         blurRadius: 10,
@@ -205,13 +205,13 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
                       ),
                   ],
                 ),
-                child: _imageFile != null
+                child: imageFile != null
                     ? ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: Stack(
                     children: [
                       Image.file(
-                        _imageFile!,
+                        imageFile!,
                         fit: BoxFit.cover,
                         width: double.infinity,
                         height: double.infinity,
@@ -286,7 +286,7 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
                       TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                   const SizedBox(height: 8),
                   TextField(
-                    controller: _captionCtrl,
+                    controller: captionController,
                     maxLines: 4,
                     maxLength: 300,
                     decoration: const InputDecoration(
@@ -303,9 +303,9 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
 
             // Saqlash tugmasi
             ElevatedButton.icon(
-              onPressed: _isSaving ? null : _save,
+              onPressed: isSaving ? null : save,
               icon: const Icon(Icons.save_alt),
-              label: Text(_isSaving ? 'Saqlanmoqda...' : 'Saqlash'),
+              label: Text(isSaving ? 'Saqlanmoqda...' : 'Saqlash'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.blue,
                 foregroundColor: Colors.white,

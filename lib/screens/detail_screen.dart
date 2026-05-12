@@ -14,30 +14,30 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends State<DetailScreen> {
   late PhotoNote _note;
-  bool _isEditing = false;
-  late TextEditingController _captionCtrl;
+  bool isEditing = false;
+  late TextEditingController captionController;
   final DatabaseService _db = DatabaseService();
 
   @override
   void initState() {
     super.initState();
     _note = widget.note;
-    _captionCtrl = TextEditingController(text: _note.caption);
+    captionController = TextEditingController(text: _note.caption);
   }
 
   @override
   void dispose() {
-    _captionCtrl.dispose();
+    captionController.dispose();
     super.dispose();
   }
 
   Future<void> _saveEdit() async {
-    if (_captionCtrl.text.trim().isEmpty) return;
-    final updated = _note.copyWith(caption: _captionCtrl.text.trim());
+    if (captionController.text.trim().isEmpty) return;
+    final updated = _note.copyWith(caption: captionController.text.trim());
     await _db.updateNote(updated);
     setState(() {
       _note = updated;
-      _isEditing = false;
+      isEditing = false;
     });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -63,12 +63,12 @@ class _DetailScreenState extends State<DetailScreen> {
         actions: [
           IconButton(
             onPressed: () => setState(() {
-              _isEditing = !_isEditing;
-              if (!_isEditing) _captionCtrl.text = _note.caption;
+              isEditing = !isEditing;
+              if (!isEditing) captionController.text = _note.caption;
             }),
-            icon: Icon(_isEditing ? Icons.close : Icons.edit),
+            icon: Icon(isEditing ? Icons.close : Icons.edit),
           ),
-          if (_isEditing)
+          if (isEditing)
             IconButton(
               onPressed: _saveEdit,
               icon: const Icon(Icons.check, color: Colors.greenAccent),
@@ -95,9 +95,9 @@ class _DetailScreenState extends State<DetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_isEditing) ...[
+                if (isEditing) ...[
                   TextField(
-                    controller: _captionCtrl,
+                    controller: captionController,
                     style: const TextStyle(color: Colors.white, fontSize: 16),
                     maxLines: 3,
                     autofocus: true,

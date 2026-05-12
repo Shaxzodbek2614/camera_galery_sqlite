@@ -3,6 +3,8 @@ import 'package:path/path.dart';
 import '../models/photo_note.dart';
 
 class DatabaseService {
+
+  // Database obeykti bitta bo'lishini ta'minlaydi
   static final DatabaseService _instance = DatabaseService._internal();
   factory DatabaseService() => _instance;
   DatabaseService._internal();
@@ -36,33 +38,33 @@ class DatabaseService {
     );
   }
 
-  // ➕ Yangi yozuv qo'shish
+  // Yangi yozuv qo'shish
   Future<int> insertNote(PhotoNote note) async {
     final db = await database;
     return await db.insert(
       'photo_notes',
       note.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      conflictAlgorithm: ConflictAlgorithm.replace,  // qachonki bir xil id dagi qiymat kelganda yangisi eskini o'rniga qo'yadi
     );
   }
 
-  // 📋 Barcha yozuvlarni olish (yangilaridan eskiga)
+  // Barcha yozuvlarni olish (yangilaridan eskiga)
   Future<List<PhotoNote>> getAllNotes() async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query(
       'photo_notes',
-      orderBy: 'createdAt DESC',
+      orderBy: 'createdAt DESC',  // eng oxirgisi bo'yicha olib keladi agar ASC o'sish tartibida oladi
     );
     return maps.map((map) => PhotoNote.fromMap(map)).toList();
   }
 
-  // 🔍 Bitta yozuvni olish
+  //Bitta yozuvni olish
   Future<PhotoNote?> getNoteById(int id) async {
     final db = await database;
     final maps = await db.query(
       'photo_notes',
-      where: 'id = ?',
-      whereArgs: [id],
+      where: 'id = ?', // id bo'yicha qidiradi
+      whereArgs: [id], // ? ga qiymatni beradi
     );
     if (maps.isEmpty) return null;
     return PhotoNote.fromMap(maps.first);
